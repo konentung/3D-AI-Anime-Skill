@@ -2,13 +2,7 @@
 
 > 用途：動漫平塗風 RPG 的 AI Agent 3D 建模總覽：流程、工具、分工、環境、示範、Blender MCP 與 three.js 的用法、交件檢查。　什麼時候讀：第一次接觸這套工作流時；要知道某件事該讀哪份 skill 時。
 
-這份文件是總覽，細節在 `skills/` 裡的三個 skill：
-
-| skill | 內容 |
-|---|---|
-| [anime-3d-workflow](./skills/anime-3d-workflow/SKILL.md) | 本工作流的規則、參考檔、範本與腳本（建模函式庫、Blender 驗收、three.js 檢視器、示範） |
-| [blender-mcp](./skills/blender-mcp/SKILL.md) | Blender MCP 的工具、bpy 腳本、GLB 匯出陷阱與最佳化 |
-| [threejs](./skills/threejs/SKILL.md) | three.js 的一般寫法 |
+這份文件是總覽，細節在 skill [anime-3d-workflow](./skills/anime-3d-workflow/SKILL.md)：本工作流的規則、參考檔、範本與腳本（建模函式庫、Blender 驗收、three.js 檢視器、示範）。
 
 世界觀與遊戲內容（作品、地名、角色、怪物、招式、劇情）**不在這裡決定**，由使用者填 [世界觀設定表](./skills/anime-3d-workflow/templates/世界觀設定表.md)；文件裡的 `{{…}}` 都從那裡取。路徑用 `<…>` 佔位符，套用時換成專案的實際路徑。
 
@@ -24,8 +18,8 @@
 | 怪物、頭目 | 第 7 節 → [05-怪物與頭目模型](./skills/anime-3d-workflow/references/05-怪物與頭目模型.md) |
 | 角色素體、髮型、臉、體型、服飾 | 第 7 節 → [06](./skills/anime-3d-workflow/references/06-角色素體與骨架.md)–[11](./skills/anime-3d-workflow/references/11-服飾與裝備樣式.md) |
 | 角色、怪物、頭目的動作 | 第 8 節 → [12-動作流程](./skills/anime-3d-workflow/references/12-動作流程.md)、[13-動作敘述寫法](./skills/anime-3d-workflow/references/13-動作敘述寫法.md) |
-| 用 Blender MCP、匯出與最佳化 GLB | 第 9 節 → [blender-mcp](./skills/blender-mcp/SKILL.md) |
-| three.js 端載入與渲染 | 第 10 節 → [threejs](./skills/threejs/SKILL.md) |
+| 用 Blender MCP、匯出與檢查 GLB | 第 9 節 |
+| three.js 端載入與渲染 | 第 10 節 |
 | 寫規格卡、派工 | [規格卡](./skills/anime-3d-workflow/templates/規格卡.md)、[派工 Prompt](./skills/anime-3d-workflow/templates/派工Prompt.md) |
 | 交件前 | 第 11 節 |
 
@@ -63,7 +57,7 @@
 | `scripts/viewer/index.html` | three.js 檢視器：卡通材質、描邊、`Lod`、三角形與 draw call | 檢查 three.js 端的效果 |
 | `<烘焙工具>` | GLB → 遊戲讀的格式（沒有就直接用 GLB） | 進遊戲 |
 | three.js | 載入模型、卡通材質、`InstancedMesh`、`Lod` | 遊戲端 |
-| `@gltf-transform/cli` | 檢查 GLB、縮貼圖、WebP、Draco | GLB 最佳化（第 9.5 節） |
+| `@gltf-transform/cli` | 檢查與壓縮 GLB | 第 9.4 節 |
 
 ### 2.3 角色分工
 
@@ -295,190 +289,98 @@ r.close_review("<group>")  # 刪掉 Review_<group>，不存檔、不動原本的
 5. 穿模檢查以 0.125 tick 為步長，武器中線與整把武器網格都要 0 個問題；截圖不能代替。
 6. 使用者在 Blender 播過並同意才匯出；接線後重新產生武器軌跡資料（`<武器軌跡產生指令>`）並跑型別檢查。
 
-## 9. Blender MCP skill 用法
+## 9. Blender MCP 與 GLB 匯出
 
-完整版見 [blender-mcp](./skills/blender-mcp/SKILL.md)（含錯誤速查、素材整合、貼圖最佳化三份參考）。
+本工作流只把 Blender MCP 用在**驗收與預覽動作**；建模與匯出都交給無頭 Blender。Blender MCP 與 three.js 的一般用法，可以另外安裝社群的 skill 參考（不包含在這個 repo）；和本工作流衝突時，以本工作流為準。
 
-### 9.1 何時用哪種工具
+### 9.1 何時用哪種方式
 
 | 需求 | 用什麼 |
 |---|---|
-| 快速看場景 | 結構化 MCP 工具（`get_scene_info`） |
-| 走訪階層、抽材質、烘動畫、批次操作 | MCP 執行 Python（完整 `bpy` API） |
-| **匯出 GLTF／GLB** | **無頭 CLI**：MCP server 處理匯出會逾時 |
-| 建模腳本、動作匯出 | 無頭 CLI（本工作流的固定做法） |
+| 建模、匯出 GLB、匯出動作 | 無頭 Blender（`-b --factory-startup -P`） |
+| 給使用者看模型 | Blender MCP 執行 `review_in_blender.open_review()`（第 5.5 節） |
+| 預覽、調整手 K 動作 | Blender MCP 執行動作腳本的 `build()`（第 8 節） |
+| 匯出大型場景 | 無頭 Blender：透過 MCP 匯出容易逾時 |
 
-### 9.2 匯出流程
+### 9.2 本工作流的規則
 
-1. 健康檢查：`get_scene_info` → `print("ok")`（不截圖）。
-2. 檢查場景：注意 Array modifier（烘進去檔案暴增）、頂點很多的物件、隱藏物件、沒有材質的 slot。
-3. 檢查材質：程序貼圖節點（Noise、Voronoi、Wave、Musgrave）和 Color Ramp 會在匯出時遺失；沒有 Principled BSDF 的結果不可預期。
-4. 無頭 CLI 匯出（第 9.3 節）。
-5. 用 gltf-transform 最佳化（第 9.5 節）。
-6. 跑匯出後檢查清單（第 9.6 節）。
-
-### 9.3 無頭匯出指令與關鍵旗標
-
-```bash
-<Blender> --background "<scene.blend>" --python-expr "
-import bpy, os
-export_path = '<output.glb>'
-os.makedirs(os.path.dirname(os.path.abspath(export_path)), exist_ok=True)
-bpy.ops.export_scene.gltf(
-    filepath=export_path, export_format='GLB', export_apply=False,
-    export_animations=True, export_nla_strips=True, export_lights=False,
-    export_draco_mesh_compression_enable=False,
-)
-print(f'Export complete: {export_path} ({os.path.getsize(export_path)/1024/1024:.1f} MB)')
-"
-```
-
-| 旗標 | 值 | 原因 |
-|---|---|---|
-| `export_format` | `'GLB'` | 單一二進位檔 |
-| `export_apply` | `False` | 不烘 modifier（Array 會讓 1 MB 變 56 MB） |
-| `export_animations`／`export_nla_strips` | `True` | 帶動畫、把 NLA strip 烘成 action |
-| `export_lights` | `False` | 燈光交給 three.js |
-| `export_draco_mesh_compression_enable` | `False` | Draco 最後再用 gltf-transform 壓；重複壓會壞網格 |
-| 角色加上 | `export_skins=True`、`export_morph=True` | 蒙皮與形狀鍵 |
-
-路徑有空白一定要加雙引號。
-
-### 9.4 關鍵規則
-
-1. MCP server 處理 GLTF 匯出會逾時 → 用無頭 CLI。
-2. 匯出不套用 modifier。
-3. 先匯出沒有 Draco 的版本，Draco 放最後。
-4. 程序貼圖不會匯出：烘成圖、執行期修補，或簡化成單一 BSDF（本工作流本來就用純色，風險小）。
-5. 名稱會被轉換：空白 → 底線、點被移除（`Sphere.003` → `Sphere003`）；程式引用網格名稱時看 GLB 裡的名稱。
-6. **不要用 `gltf-transform optimize`**：它包含 `simplify`，會毀掉網格。
-7. 有空白的路徑一律加引號。
-
-### 9.5 gltf-transform 最佳化管線
-
-```bash
-npx @gltf-transform/cli inspect output.glb                                        # 1. 先看基準
-npx @gltf-transform/cli resize output.glb resized.glb --width 1024 --height 1024  # 2. 貼圖縮到 1K
-npx @gltf-transform/cli webp resized.glb webp.glb --quality 90                    # 3. WebP
-npx @gltf-transform/cli draco webp.glb final.glb                                  # 4. Draco（最後，不可逆）
-npx @gltf-transform/cli inspect final.glb                                         # 5. 對照基準
-```
-
-- 只有 resize 會降 GPU 記憶體；WebP 只降下載大小。
-- WebP 品質：近景 90、一般 85、背景 75；normal map 用 90。
-- Draco 量化：position 至少 12 bits。永遠保留未壓縮的原檔。
-- 純色無貼圖的模型只需要第 4 步（或不壓）。
-
-### 9.6 匯出後檢查清單
-
-- [ ] 檔案大小合理：原始 GLB < 30 MB、最佳化後 < 5 MB（道具 < 1 MB）
-- [ ] `gltf-transform inspect`：網格、貼圖、動畫數量正確，沒有意外重複
-- [ ] three.js `GLTFLoader` 載入沒有 console 錯誤
-- [ ] 有動畫就確認至少一段能播、影格數正確
-- [ ] 程式引用的網格名稱和 GLB 裡的一致
-
-### 9.7 素材整合（MCP 有設定才能用）
-
-| 整合 | 內容 | 適合 |
-|---|---|---|
-| PolyHaven | HDRI、PBR 貼圖、模型（CC0） | 環境光、表面材質 |
-| Sketchfab | 各種模型（需 API token） | 找特定物件 |
-| Hyper3D Rodin | 文字／圖片生成模型（需 API key） | 概念快速迭代 |
-| Hunyuan3D | 本機生成模型 | 高品質、私密 |
-
-匯入後要改成平塗純色、壓到第 6.1 節的三角形上限，並檢查比例、Y-up／Z-up、面數。API key 放環境變數，不要寫進腳本。
-
-### 9.8 skill 和本工作流衝突時，以本工作流為準
-
-| blender-mcp 的寫法 | 本工作流的規則 |
+| 一般做法 | 本工作流的規則 |
 |---|---|
-| 健康檢查用 `screenshot` | 不截圖、不算圖，驗收由使用者在 Blender 裡看 3D |
-| PBR 貼圖組、烘貼圖 | 平塗、無貼圖 |
-| 用 MCP 在現有場景直接操作 | 建模交給無頭腳本；MCP 只用來驗收、預覽動作，看完要清掉 |
+| 用截圖確認畫面 | 不截圖、不算圖，驗收由使用者在 Blender 裡看 3D |
+| PBR 材質、貼圖 | 平塗純色、無貼圖；遊戲端轉卡通材質 |
+| 用 MCP 在使用者的場景直接改 | 建模交給無頭腳本；MCP 只用來驗收、預覽，看完要清掉，不動使用者的場景 |
+| 在 Blender 手動修完匯出 | 腳本是唯一來源，改腳本重跑 |
 
-## 10. three.js skill 用法
+### 9.3 匯出設定
 
-完整版見 [threejs](./skills/threejs/SKILL.md)。
+`anime_kit.py` 已經處理好建模腳本的匯出（只匯出選取的物件、Y-up、帶材質）。自己寫匯出時注意：
 
-### 10.1 基本骨架
+- 匯出格式用 `GLB`（單一檔案）；燈光不匯出，交給 three.js。
+- 角色要帶 `export_skins=True`、`export_morph=True`（蒙皮與形狀鍵）。
+- 先匯出不壓縮的版本，要壓縮最後再做；不要壓兩次。
+- 物件名稱會在匯出時被調整（例：點被移除），程式引用網格名稱時以 GLB 裡的名稱為準。
+- 路徑有空白要加引號。
+
+### 9.4 檢查與壓縮 GLB
+
+```bash
+npx @gltf-transform/cli inspect model.glb            # 看網格、材質、三角形數
+npx @gltf-transform/cli draco model.glb model.draco.glb  # 需要時再壓縮（保留未壓縮的原檔）
+```
+
+- 本工作流的模型沒有貼圖，通常不用處理貼圖大小；外部帶貼圖的素材另外處理後再進來。
+- 不要用 `gltf-transform optimize`：它包含減面，會改壞網格。
+- 匯出後確認：`inspect` 的網格與材質數合理、three.js 載入沒有錯誤、有動畫時至少一段能播。
+
+## 10. three.js 端
+
+### 10.1 載入 GLB 並轉成卡通材質
 
 ```javascript
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-camera.position.set(0, 2, 5);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // 限制像素比，避免高 DPI 過載
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-const sun = new THREE.DirectionalLight(0xffffff, 0.8);
-sun.position.set(5, 10, 5);
-scene.add(sun);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-
-renderer.setAnimationLoop(() => {
-  controls.update();
-  renderer.render(scene, camera);
-});
-
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-```
-
-### 10.2 載入 Blender 匯出的 GLB（含 Draco 與動畫）
-
-```javascript
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
 
-const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath("/draco/");
-const gltfLoader = new GLTFLoader();
-gltfLoader.setDRACOLoader(dracoLoader);
+const gradientMap = new THREE.DataTexture(new Uint8Array([140, 200, 255]), 3, 1, THREE.RedFormat);
+gradientMap.minFilter = THREE.NearestFilter;
+gradientMap.magFilter = THREE.NearestFilter;
+gradientMap.needsUpdate = true;
 
-let mixer = null;
+const loader = new GLTFLoader();
 
-/** 載入角色 GLB 並播放待機動畫；失敗時只記錄錯誤，不中斷遊戲。 */
-async function loadCharacter(url) {
+/** 載入模型、把材質換成 3 階卡通材質；失敗時只記錄錯誤，不中斷遊戲。 */
+async function loadToonModel(url, scene) {
   try {
-    const gltf = await gltfLoader.loadAsync(url);
+    const gltf = await loader.loadAsync(url);
+    gltf.scene.traverse((child) => {
+      if (!child.isMesh) return;
+      const source = child.material;
+      child.material = new THREE.MeshToonMaterial({
+        color: source.color, map: source.map, emissive: source.emissive, gradientMap,
+      });
+      source.dispose();
+    });
     scene.add(gltf.scene);
-    mixer = new THREE.AnimationMixer(gltf.scene);
-    const idleClip = gltf.animations.find((clip) => clip.name === "Idle");
-    if (idleClip) mixer.clipAction(idleClip).play();
+    return gltf;
   } catch (err) {
     console.error(`GLB 載入失敗：${url}`, err);
+    return null;
   }
 }
-// 在動畫迴圈裡呼叫 mixer?.update(delta)
 ```
 
-### 10.3 效能與陷阱
+完整的參考實作（描邊、`Lod`、效能面板）在 `scripts/viewer/index.html`。
 
-- 共用幾何與材質；大量相同物件用 `InstancedMesh`（`setMatrixAt`）。
-- `THREE.LOD` 的 `addLevel(mesh, 距離)` 對應 `<id>`／`<id>Lod`。
-- 移除物件時 `dispose()` 幾何、材質、貼圖。
-- 常見陷阱：用了舊的 `outputEncoding`（已改名 `outputColorSpace`）、忘了 `scene.add()`、需要光的材質卻沒加燈、黑畫面（相機在物件裡或 far plane 太近）。
+### 10.2 對應到本工作流的做法
 
-### 10.4 對應到本工作流的做法
-
-| skill 的一般做法 | 本工作流的做法 |
+| 項目 | 本工作流的做法 |
 |---|---|
-| `MeshStandardMaterial` ＋燈光 | `MeshToonMaterial` 3 階色階；GLB 材質載入時轉卡通材質 |
-| `THREE.LOD` | 建模函式庫自動產生 `<id>Lod.glb` ＋視距三圈 |
-| `InstancedMesh` | 裝飾物、街屋都用，每款模型一個固定容量 |
-| 後製特效 | 不做全螢幕後製描邊；招式光用加色混合網格，不用 bloom |
+| 材質 | `MeshToonMaterial` 3 階色階；GLB 材質載入時轉換 |
+| 描邊 | 只給角色與怪物，背面外擴法線；不做全螢幕後製描邊 |
+| 遠景 | 建模函式庫自動產生 `<id>Lod.glb`，用 `THREE.LOD` 或視距三圈切換 |
+| 重複物件 | `InstancedMesh`，每款模型一個固定容量 |
+| 特效 | 招式光用加色混合網格，不用 bloom |
+| 釋放 | 移除物件時 `dispose()` 幾何、材質、貼圖 |
+| 效能量測 | `renderer.info.render` 的三角形與 draw call（第 6.2 節的預算） |
 
 ## 11. 交件前總檢查
 
@@ -506,9 +408,9 @@ async function loadCharacter(url) {
 - [ ] 穿模檢查（中線＋整把武器網格）0 個問題
 - [ ] 使用者在 Blender 播過並同意；接線資料都改了；建置通過
 
-**GLB 匯出（有貼圖或外部素材時）**
+**GLB 匯出**
 
-- [ ] 匯出不開 Draco、不套用 modifier；最佳化只用 resize → webp → draco
+- [ ] 先匯出不壓縮的版本；不用 `optimize`
 - [ ] `inspect` 數字合理、three.js 載入無錯誤、網格名稱對得上
 
 **收尾**
@@ -556,9 +458,7 @@ python3 -m http.server 8000   # 開 http://localhost:8000/viewer/index.html?mode
 <武器軌跡產生指令>
 <型別檢查指令>
 
-# GLB 最佳化
+# GLB 檢查與壓縮
 npx @gltf-transform/cli inspect in.glb
-npx @gltf-transform/cli resize in.glb r.glb --width 1024 --height 1024
-npx @gltf-transform/cli webp r.glb w.glb --quality 90
-npx @gltf-transform/cli draco w.glb final.glb
+npx @gltf-transform/cli draco in.glb out.glb
 ```

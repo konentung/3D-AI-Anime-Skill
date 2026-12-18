@@ -42,7 +42,7 @@ description: "動漫平塗風 RPG 的 AI Agent 3D 建模工作流：規格卡 �
 
 1. 使用者填好 [世界觀設定表](./templates/世界觀設定表.md) 的作品與色彩兩節。
 2. 確認 `<Blender>` 可以無頭執行：`<Blender> -b --factory-startup --python-expr "print('ok')"`。
-3. 確認 Blender MCP 連得上（用 `execute_python` 或 `execute_blender_code` 跑 `print("ok")`）；連不上就請使用者在 Blender 側欄按 Connect。MCP 的設定與用法見 [blender-mcp](../blender-mcp/SKILL.md)。
+3. 確認 Blender MCP 連得上（用 `execute_python` 或 `execute_blender_code` 跑 `print("ok")`）；連不上就請使用者在 Blender 側欄按 Connect。
 4. 決定第 6 節各個 `<…>` 佔位符在專案裡的實際路徑。
 5. 第一次用，先跑一次示範（第 5 節）。
 
@@ -64,7 +64,6 @@ description: "動漫平塗風 RPG 的 AI Agent 3D 建模工作流：規格卡 �
 | **做任何動作（先讀這個）**：Mixamo 重定向、手 K、檢查、匯出 | [12-動作流程](./references/12-動作流程.md) |
 | 寫動作敘述：架勢、逐格表、握法、時間方案 | [13-動作敘述寫法](./references/13-動作敘述寫法.md) |
 | 規格卡、派工 Prompt、世界觀欄位 | [templates/](./templates/) |
-| three.js 場景、材質、Loader、效能的一般用法 | [threejs](../threejs/SKILL.md) |
 
 ## 5. 腳本與示範
 
@@ -104,10 +103,11 @@ cp -r <skill>/scripts/viewer . && python3 -m http.server 8000
 
 ## 7. 和其他 skill 的關係
 
-| 情況 | 以誰為準 |
+Blender MCP、three.js 的一般用法可以另外安裝社群的 skill 參考（不包含在本 skill）。衝突時以本 skill 為準：
+
+| 一般做法 | 本 skill 的規則 |
 |---|---|
-| Blender MCP 的工具名稱、匯出陷阱、`gltf-transform` 壓縮 | [blender-mcp](../blender-mcp/SKILL.md) |
-| three.js 一般寫法 | [threejs](../threejs/SKILL.md) |
-| blender-mcp 建議「截圖檢查」 | **本 skill**：驗收不截圖，只做數值檢查，讓使用者自己在 Blender 看 |
-| 一般教學用 PBR 材質、貼圖 | **本 skill**：平塗純色、無貼圖，遊戲端轉卡通材質 |
-| GLB 最佳化 | 用 `resize → webp → draco`，不要用 `optimize`（裡面的 `simplify` 會破壞網格），細節見 blender-mcp |
+| 用截圖檢查模型 | 驗收不截圖，只做數值檢查，讓使用者自己在 Blender 看 |
+| PBR 材質、貼圖 | 平塗純色、無貼圖，遊戲端轉卡通材質 |
+| 透過 MCP 匯出 GLB | 用無頭 Blender 匯出；MCP 只用來驗收與預覽動作 |
+| 用 `gltf-transform optimize` 一次最佳化 | 不用 `optimize`（裡面的減面會改壞網格）；需要時只做 `draco` 壓縮 |

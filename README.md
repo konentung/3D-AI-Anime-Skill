@@ -12,28 +12,26 @@
 .
 ├── AI-Agent-3D建模工作流.md        # 總覽：流程、工具、分工、環境、示範、Blender MCP 與 three.js 用法、交件檢查
 └── skills/
-    ├── anime-3d-workflow/          # 本工作流的主 skill
-    │   ├── SKILL.md                # 入口：硬性規則、流程、參考檔索引、腳本、路徑佔位符
-    │   ├── references/             # 01–13：美術、建模流程、效能、場景、怪物、角色、服飾、動作
-    │   ├── templates/              # 世界觀設定表、規格卡、派工 Prompt
-    │   └── scripts/
-    │       ├── anime_kit.py        # 無頭 Blender 建模函式庫（調色盤、零件、預算、自動 Lod、檢查）
-    │       ├── review_in_blender.py# Blender 驗收：排成 Review_<group>、數值檢查、清除
-    │       ├── viewer/index.html   # three.js 檢視器：三階卡通材質、描邊、Lod、效能統計
-    │       └── demo/               # 示範：木箱、街燈、路標、小屋＋規格卡
-    ├── blender-mcp/                # Blender MCP：bpy、GLB 匯出陷阱、最佳化（繁中整理）
-    └── threejs/                    # three.js 一般寫法（繁中整理）
+    └── anime-3d-workflow/          # 本工作流的 skill
+        ├── SKILL.md                # 入口：硬性規則、流程、參考檔索引、腳本、路徑佔位符
+        ├── references/             # 01–13：美術、建模流程、效能、場景、怪物、角色、服飾、動作
+        ├── templates/              # 世界觀設定表、規格卡、派工 Prompt
+        └── scripts/
+            ├── anime_kit.py        # 無頭 Blender 建模函式庫（調色盤、零件、預算、自動 Lod、檢查）
+            ├── review_in_blender.py# Blender 驗收：排成 Review_<group>、數值檢查、清除
+            ├── viewer/index.html   # three.js 檢視器：三階卡通材質、描邊、Lod、效能統計
+            └── demo/               # 示範：木箱、街燈、路標、小屋＋規格卡
 ```
 
 ## 2. 安裝
 
-把 `skills/` 底下的資料夾複製到 Claude Code 的 skill 目錄：
+把 `skills/anime-3d-workflow/` 複製到 Claude Code 的 skill 目錄：
 
 ```bash
 # 只給某個專案用
-mkdir -p <專案>/.claude/skills && cp -r skills/* <專案>/.claude/skills/
+mkdir -p <專案>/.claude/skills && cp -r skills/anime-3d-workflow <專案>/.claude/skills/
 # 給所有專案用
-mkdir -p ~/.claude/skills && cp -r skills/* ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -r skills/anime-3d-workflow ~/.claude/skills/
 ```
 
 需要的工具：
@@ -60,8 +58,6 @@ cp -r $SKILL/scripts/viewer . && python3 -m http.server 8000
 # 瀏覽器：http://localhost:8000/viewer/index.html?models=../out/models/demoHut.glb,../out/models/demoHutLod.glb
 ```
 
-## 4. 第三方內容
+## 4. 搭配的工具
 
-- `skills/threejs/` 整理並翻譯自 [CloudAI-X/threejs-skills](https://github.com/CloudAI-X/threejs-skills)。
-- `skills/blender-mcp/` 整理並翻譯自社群的 Blender MCP skill。
-- 這兩份的授權以原作者為準；公開這個 repo 之前，請先確認原始授權允許再散布。
+- Blender MCP（`mcp-for-blender`）與 three.js 的一般用法，可以另外安裝社群的 skill 參考；這個 repo 不包含它們。和本工作流衝突時（例如截圖驗收、PBR 貼圖），以本工作流為準。
