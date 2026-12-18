@@ -1,0 +1,11 @@
+# 建模與檢視器的輸出
+out/
+demo-run/
+*.blend1
+
+# 系統與編輯器
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+.idea/

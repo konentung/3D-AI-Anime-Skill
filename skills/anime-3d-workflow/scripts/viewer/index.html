@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>動漫平塗 GLB 檢視器（three.js）</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #7ec8f2; font-family: system-ui, "PingFang TC", "Noto Sans TC", sans-serif; }
+  #panel { position: absolute; top: 12px; left: 12px; width: 300px; max-height: calc(100% - 24px); overflow: auto;
+           background: rgba(20, 22, 30, 0.82); color: #f2f2f2; border-radius: 10px; padding: 12px 14px; font-size: 13px; line-height: 1.5; }
+  #panel h1 { font-size: 15px; margin: 0 0 6px; }
+  #panel label { display: block; margin: 4px 0; }
+  #panel table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  #panel td { padding: 2px 4px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+  #panel .hint { color: #b9c2cf; font-size: 12px; }
+  #panel .error { color: #ff9a9a; }
+  #drop { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+          background: rgba(20, 22, 30, 0.55); color: #fff; font-size: 22px; pointer-events: none; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>動漫平塗 GLB 檢視器</h1>
+  <div class="hint">網址參數 <code>?models=a.glb,b.glb</code> 載入，或把 GLB 拖進視窗。<code>&lt;id&gt;.glb</code> 和 <code>&lt;id&gt;Lod.glb</code> 同時載入時會自動組成 Lod。</div>
+  <label><input type="file" id="file" accept=".glb" multiple></label>
+  <label><input type="checkbox" id="outline"> 描邊（只給角色與怪物用）</label>
+  <label>Lod 切換距離 <input type="number" id="lodDistance" value="25" min="1" max="500" style="width:60px"> m</label>
+  <div id="stats"></div>
+  <table id="list"></table>
+  <div id="errors" class="error"></div>
+</div>
+<div id="drop">放開以載入 GLB</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+// ---------- 規則常數（與 anime-3d-workflow 的美術規則一致） ----------
+const TOON_STEPS = [140, 200, 255];   // 3 階硬邊色階：暗／中／亮
+const OUTLINE_COLOR = 0x232033;       // 描邊顏色
+const OUTLINE_WIDTH = 0.012;          // 描邊粗細（公尺）
+const SPACING_RATIO = 1.5;            // 模型間距 = 寬度 × 1.5
+const PERSON_HEIGHT = 1.8;            // 人形比例尺
+
+// ---------- 場景 ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.info.autoReset = false;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x7ec8f2);
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 500);
+camera.position.set(2, 3, -7);  // 模型正面朝遊戲 −z，所以相機放在 −z 那一側
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.target.set(2, 1, 0);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(-4, 8, -6);
+scene.add(sun);
+
+const grid = new THREE.GridHelper(40, 40, 0x335577, 0x6a8fb0);  // 1 m 一格
+scene.add(grid);
+
+// ---------- 卡通材質 ----------
+const gradientMap = new THREE.DataTexture(new Uint8Array(TOON_STEPS), TOON_STEPS.length, 1, THREE.RedFormat);
+gradientMap.minFilter = THREE.NearestFilter;
+gradientMap.magFilter = THREE.NearestFilter;
+gradientMap.generateMipmaps = false;
+gradientMap.needsUpdate = true;
+
+/** 把 GLB 的 MeshStandardMaterial 換成 3 階 MeshToonMaterial，保留顏色、貼圖、自發光。 */
+function toToon(material) {
+  const toon = new THREE.MeshToonMaterial({
+    name: material.name,
+    color: material.color ? material.color.clone() : new THREE.Color(0xffffff),
+    map: material.map ?? null,
+    emissive: material.emissive ? material.emissive.clone() : new THREE.Color(0x000000),
+    emissiveIntensity: material.emissiveIntensity ?? 1,
+    emissiveMap: material.emissiveMap ?? null,
+    vertexColors: material.vertexColors ?? false,
+    transparent: material.transparent ?? false,
+    opacity: material.opacity ?? 1,
+    side: material.side ?? THREE.FrontSide,
+    gradientMap,
+  });
+  material.dispose();
+  return toon;
+}
+
+const outlineMaterial = new THREE.MeshBasicMaterial({ color: OUTLINE_COLOR, side: THREE.BackSide });
+outlineMaterial.onBeforeCompile = (shader) => {
+  // 背面外擴法線：沿法線把頂點往外推，形成描邊
+  shader.vertexShader = shader.vertexShader.replace(
+    "#include <begin_vertex>",
+    `#include <begin_vertex>\ntransformed += normalize(objectNormal) * ${OUTLINE_WIDTH.toFixed(4)};`,
+  );
+};
+
+function addOutline(root) {
+  const meshes = [];
+  root.traverse((child) => { if (child.isMesh && !child.userData.isOutline) meshes.push(child); });
+  for (const mesh of meshes) {
+    const outline = new THREE.Mesh(mesh.geometry, outlineMaterial);
+    outline.userData.isOutline = true;
+    outline.visible = document.getElementById("outline").checked;
+    mesh.add(outline);
+  }
+}
+
+// ---------- 比例尺 ----------
+const person = new THREE.Mesh(
+  new THREE.CapsuleGeometry(0.18, PERSON_HEIGHT - 0.36, 4, 12),
+  new THREE.MeshToonMaterial({ color: 0xe6591a, gradientMap }),
+);
+person.position.set(-1, PERSON_HEIGHT / 2, 0);
+scene.add(person);
+
+// ---------- 載入 ----------
+const loader = new GLTFLoader();
+const entries = new Map();  // id -> { full, lod, object, triangles }
+let cursorX = 0;
+
+function countTriangles(root) {
+  let total = 0;
+  root.traverse((child) => {
+    if (!child.isMesh || child.userData.isOutline) return;
+    const geometry = child.geometry;
+    total += (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3;
+  });
+  return Math.round(total);
+}
+
+function prepare(gltfScene) {
+  gltfScene.traverse((child) => {
+    if (!child.isMesh) return;
+    child.material = Array.isArray(child.material) ? child.material.map(toToon) : toToon(child.material);
+  });
+  addOutline(gltfScene);
+  return gltfScene;
+}
+
+function placeEntry(entry) {
+  if (entry.object) scene.remove(entry.object);
+  let object = entry.full ?? entry.lod;
+  if (entry.full && entry.lod) {
+    const lod = new THREE.LOD();
+    lod.addLevel(entry.full, 0);
+    lod.addLevel(entry.lod, Number(document.getElementById("lodDistance").value));
+    object = lod;
+  }
+  const box = new THREE.Box3().setFromObject(entry.full ?? entry.lod);
+  const width = Math.max(box.max.x - box.min.x, 0.2);
+  if (entry.x === undefined) {
+    entry.x = cursorX + width / 2;
+    cursorX += width * SPACING_RATIO;
+  }
+  object.position.set(entry.x - (box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  entry.object = object;
+  scene.add(object);
+}
+
+/** 把相機拉到能看到全部模型的位置（從遊戲 −z 正面斜上方看）。 */
+function frameAll() {
+  const box = new THREE.Box3().setFromObject(person);
+  for (const entry of entries.values()) if (entry.object) box.expandByObject(entry.object);
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3()).length();
+  const distance = size / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  controls.target.copy(center);
+  camera.position.copy(center).add(new THREE.Vector3(0.25, 0.35, -1).normalize().multiplyScalar(distance));
+  camera.far = Math.max(500, distance * 4);
+  camera.updateProjectionMatrix();
+}
+
+async function loadModel(url, fileName) {
+  const base = fileName.replace(/\.glb$/i, "");
+  const isLod = base.endsWith("Lod");
+  const id = isLod ? base.slice(0, -3) : base;
+  try {
+    const gltf = await loader.loadAsync(url);
+    const root = prepare(gltf.scene);
+    const entry = entries.get(id) ?? { id };
+    entry[isLod ? "lod" : "full"] = root;
+    entry[isLod ? "lodTriangles" : "triangles"] = countTriangles(root);
+    entries.set(id, entry);
+    placeEntry(entry);
+    frameAll();
+    refreshList();
+  } catch (err) {
+    document.getElementById("errors").textContent += `載入失敗：${fileName}（${err.message ?? err}）\n`;
+    console.error(err);
+  }
+}
+
+function refreshList() {
+  const rows = ["<tr><td>id</td><td>近景</td><td>Lod</td><td>顯示中</td></tr>"];
+  for (const entry of entries.values()) {
+    const level = entry.object?.isLOD ? (entry.object.getCurrentLevel() === 0 ? "近景" : "Lod") : (entry.full ? "近景" : "Lod");
+    rows.push(`<tr><td>${entry.id}</td><td>${entry.triangles ?? "—"}</td><td>${entry.lodTriangles ?? "—"}</td><td>${level}</td></tr>`);
+  }
+  document.getElementById("list").innerHTML = rows.join("");
+}
+
+// 網址參數 ?models=a.glb,b.glb（相對於這個頁面）
+const params = new URLSearchParams(location.search);
+for (const url of (params.get("models") ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+  loadModel(url, url.split("/").pop());
+}
+
+// 檔案選擇與拖放
+function loadFiles(files) {
+  for (const file of files) {
+    if (file.name.toLowerCase().endsWith(".glb")) loadModel(URL.createObjectURL(file), file.name);
+  }
+}
+document.getElementById("file").addEventListener("change", (event) => loadFiles(event.target.files));
+const drop = document.getElementById("drop");
+window.addEventListener("dragover", (event) => { event.preventDefault(); drop.style.display = "flex"; });
+window.addEventListener("dragleave", () => { drop.style.display = "none"; });
+window.addEventListener("drop", (event) => { event.preventDefault(); drop.style.display = "none"; loadFiles(event.dataTransfer.files); });
+
+document.getElementById("outline").addEventListener("change", (event) => {
+  scene.traverse((child) => { if (child.userData.isOutline) child.visible = event.target.checked; });
+});
+document.getElementById("lodDistance").addEventListener("change", () => {
+  for (const entry of entries.values()) placeEntry(entry);
+});
+
+// ---------- 迴圈 ----------
+let lastPanelUpdate = 0;
+renderer.setAnimationLoop((time) => {
+  controls.update();
+  renderer.info.reset();
+  renderer.render(scene, camera);
+  if (time - lastPanelUpdate > 250) {  // 面板每 0.25 秒更新一次，避免每幀改 DOM
+    lastPanelUpdate = time;
+    const { calls, triangles } = renderer.info.render;
+    document.getElementById("stats").textContent = `畫面：${triangles.toLocaleString()} 三角形、${calls} draw call`;
+    refreshList();
+  }
+});
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
