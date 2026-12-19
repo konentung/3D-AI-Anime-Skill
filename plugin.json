@@ -1,0 +1,18 @@
+{
+  "name": "anime-3d-workflow",
+  "displayName": "Anime 3D Workflow",
+  "version": "1.0.0",
+  "description": "動漫平塗風 RPG 的 AI Agent 3D 建模工作流：規格卡、無頭 Blender 平行建模、Blender MCP 驗收與 three.js 卡通檢視器，內建 anime_kit 建模函式庫與預設 Blender MCP 連線。",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "konentung",
+    "url": "https://github.com/konentung"
+  },
+  "homepage": "https://github.com/konentung/3D-AI-Anime-Skill",
+  "repository": "https://github.com/konentung/3D-AI-Anime-Skill",
+  "suggestedPrompts": [
+    "幫我建立一份新專案的世界觀設定表，準備開始動漫平塗風 3D 建模",
+    "照 anime-3d-workflow 流程寫這批場景道具的規格卡，並平行建立 GLB 與 Lod 模型",
+    "把剛剛輸出的 GLB 模型透過 Blender MCP 排成 Review 場景給我驗收"
+  ]
+}

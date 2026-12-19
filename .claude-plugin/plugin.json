@@ -1,0 +1,24 @@
+{
+  "name": "anime-3d-workflow",
+  "version": "1.0.0",
+  "description": "動漫平塗風 RPG 的 AI Agent 3D 建模工作流：規格卡、無頭 Blender 平行建模、Blender MCP 驗收與 three.js 卡通檢視器，內建 anime_kit 建模函式庫與預設 Blender MCP 連線。",
+  "author": {
+    "name": "konentung",
+    "url": "https://github.com/konentung"
+  },
+  "homepage": "https://github.com/konentung/3D-AI-Anime-Skill",
+  "repository": "https://github.com/konentung/3D-AI-Anime-Skill",
+  "license": "MIT",
+  "keywords": [
+    "3d-modeling",
+    "anime",
+    "cel-shading",
+    "toon-shading",
+    "blender",
+    "blender-mcp",
+    "threejs",
+    "glb",
+    "rpg",
+    "workflow"
+  ]
+}

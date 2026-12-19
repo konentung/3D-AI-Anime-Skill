@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "anime-3d-workflow-blender": {
+      "command": "uvx",
+      "args": [
+        "mcp-for-blender"
+      ]
+    }
+  }
+}

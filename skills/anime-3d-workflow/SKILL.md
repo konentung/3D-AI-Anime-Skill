@@ -1,6 +1,12 @@
 ---
 name: anime-3d-workflow
 description: "動漫平塗風 RPG 的 AI Agent 3D 建模工作流：規格卡 → 平行建模 Agent → Blender MCP 驗收（不截圖）→ 進遊戲；涵蓋卡通渲染與調色盤、單一模型與同畫面預算、場景物件、怪物與頭目、VRoid 角色素體、髮型、臉部、體型、服飾裝備、Mixamo 重定向與手 K 動作。以下情況啟用：要建 3D 模型、寫規格卡、派建模 Agent、在 Blender 驗收模型、設定 three.js 卡通材質、做角色或怪物動作、訂三角形預算。Triggers: anime 3D modeling, toon shading, cel shading, low poly RPG assets, Blender headless modeling, VRoid, Mixamo retarget, GLB LOD, spec card."
+license: MIT
+compatibility: "Requires Blender 4.x/5.x (headless CLI). Recommended: uvx + mcp-for-blender + Blender MCP add-on for 3D review; Python 3 for local viewer; Node.js (@gltf-transform/cli) for optional GLB inspection/compression."
+metadata:
+  author: konentung
+  version: "1.0.0"
+  repository: https://github.com/konentung/3D-AI-Anime-Skill
 ---
 
 # 動漫平塗 RPG 3D 建模工作流
